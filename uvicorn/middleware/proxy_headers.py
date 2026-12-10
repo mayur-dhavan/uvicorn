@@ -67,6 +67,23 @@ def _parse_raw_hosts(value: str) -> list[str]:
     return [item.strip() for item in value.split(",")]
 
 
+def _parse_port(value: str) -> int | None:
+    """Parse a port, returning `None` when the value is not a valid port.
+
+    Only ASCII digits are a port. `int()` alone would also accept a sign, an
+    underscore as a digit separator, surrounding whitespace, and values that no
+    TCP port can hold, which would silently turn a malformed header into a
+    plausible looking port.
+    """
+    if not value.isascii() or not value.isdigit():
+        return None
+
+    port = int(value)
+    if port > 65535:
+        return None
+    return port
+
+
 def _parse_host_port(value: str) -> tuple[str, int]:
     """Parse a forwarded host value into host and optional port.
 
@@ -87,17 +104,13 @@ def _parse_host_port(value: str) -> tuple[str, int]:
         if not remainder.startswith(":"):
             return value, 0
 
-        try:
-            return host, int(remainder[1:])
-        except ValueError:
-            return host, 0
+        port = _parse_port(remainder[1:])
+        return (host, port) if port is not None else (host, 0)
 
     if value.count(":") == 1:
-        host, port = value.rsplit(":", 1)
-        try:
-            return host, int(port)
-        except ValueError:
-            return value, 0
+        host, raw_port = value.rsplit(":", 1)
+        port = _parse_port(raw_port)
+        return (host, port) if port is not None else (value, 0)
 
     return value, 0
 
