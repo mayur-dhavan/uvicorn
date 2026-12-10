@@ -492,6 +492,16 @@ async def test_proxy_headers_invalid_x_forwarded_for() -> None:
         ("[2001:db8::1]extra", "https://[2001:db8::1]extra:0"),
         # Malformed bracket is left untouched
         ("[2001:db8::1", "https://[2001:db8::1:0"),
+        # A port is only a port when it is made of ASCII digits and fits in 16 bits.
+        # int() would otherwise accept a sign, an underscore separator or a value
+        # that no TCP port can hold.
+        ("1.2.3.4:-1", "https://1.2.3.4:-1:0"),
+        ("1.2.3.4:+80", "https://1.2.3.4:+80:0"),
+        ("1.2.3.4:1_0", "https://1.2.3.4:1_0:0"),
+        ("1.2.3.4:99999999", "https://1.2.3.4:99999999:0"),
+        ("[2001:db8::1]:-1", "https://[2001:db8::1]:0"),
+        # The largest port that is still valid is kept.
+        ("1.2.3.4:65535", "https://1.2.3.4:65535"),
     ],
 )
 async def test_proxy_headers_x_forwarded_for_port_shapes(forwarded_for: str, expected: str) -> None:
